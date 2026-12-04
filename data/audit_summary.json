@@ -1,0 +1,16 @@
+{
+  "total_images": 6000,
+  "train_images": 5000,
+  "test_images": 1000,
+  "corrupt_images": 0,
+  "exact_duplicate_extra_files": 50,
+  "cross_split_exact_duplicate_groups": 7,
+  "near_duplicate_pairs_total": 1349,
+  "cross_split_near_duplicate_pairs": 440,
+  "train_imbalance_ratio": 1.366,
+  "modes": {
+    "RGB": 3134,
+    "L": 2866
+  },
+  "unique_resolutions": 183
+}
