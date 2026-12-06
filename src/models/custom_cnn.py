@@ -24,16 +24,16 @@ class ConvBlock(nn.Module):
     def __init__(self, in_ch: int, out_ch: int, drop2d: float = 0.0):
         super().__init__()
         layers = [
-            nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(out_ch),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(out_ch),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2),
+            nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1, bias=False),  # Learn 3x3 features; BatchNorm supplies the bias shift.
+            nn.BatchNorm2d(out_ch),  # Stabilize activations and improve gradient flow.
+            nn.ReLU(inplace=True),  # Add non-linearity while limiting extra memory use.
+            nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1, bias=False),  # Refine the block's feature maps.
+            nn.BatchNorm2d(out_ch),  # Normalize the refined feature maps.
+            nn.ReLU(inplace=True),  # Apply the second feature-extraction non-linearity.
+            nn.MaxPool2d(kernel_size=2),  # Halve spatial dimensions to reduce computation.
         ]
         if drop2d > 0:
-            layers.append(nn.Dropout2d(p=drop2d))
+            layers.append(nn.Dropout2d(p=drop2d))  # Drop feature channels during training to reduce overfitting.
         self.block = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -70,11 +70,11 @@ class CustomCNN(nn.Module):
     ):
         super().__init__()
         self.features = _make_features(channels, drop2d)
-        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.pool = nn.AdaptiveAvgPool2d(1)  # Compact each feature map to one spatial value.
         self.classifier = nn.Sequential(
-            nn.Flatten(),
-            nn.Dropout(p=dropout),
-            nn.Linear(channels[-1], num_classes),
+            nn.Flatten(),  # Convert pooled maps into a feature vector.
+            nn.Dropout(p=dropout),  # Regularize the classifier during training.
+            nn.Linear(channels[-1], num_classes),  # Produce one logit per tumor class.
         )
         _init_weights(self)
 
@@ -101,16 +101,19 @@ class CNNLSTM(nn.Module):
         super().__init__()
         self.bidirectional = bidirectional
         self.features = _make_features(channels, drop2d)
-        self.height_pool = nn.AdaptiveAvgPool2d((1, None))  # (B,C,H,W) -> (B,C,1,W)
+        self.height_pool = nn.AdaptiveAvgPool2d((1, None))  # Pool height while retaining a sequence of image columns.
         self.lstm = nn.LSTM(
-            input_size=channels[-1],
-            hidden_size=hidden_size,
-            num_layers=1,
-            batch_first=True,
-            bidirectional=bidirectional,
+            input_size=channels[-1],  # Use CNN features as each sequence step's input.
+            hidden_size=hidden_size,  # Set the recurrent representation width.
+            num_layers=1,  # Keep the recurrent head compact for the dataset size.
+            batch_first=True,  # Match the (batch, sequence, feature) tensor layout.
+            bidirectional=bidirectional,  # Capture context from both image directions.
         )
         out_dim = hidden_size * (2 if bidirectional else 1)
-        self.classifier = nn.Sequential(nn.Dropout(p=dropout), nn.Linear(out_dim, num_classes))
+        self.classifier = nn.Sequential(
+            nn.Dropout(p=dropout),  # Regularize the recurrent representation.
+            nn.Linear(out_dim, num_classes),  # Map recurrent features to class logits.
+        )
         _init_weights(self)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
