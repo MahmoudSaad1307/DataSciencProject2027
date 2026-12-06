@@ -3,6 +3,9 @@ from pathlib import Path
 # Paths
 ROOT_DIR = Path(__file__).resolve().parent
 DATASET_DIR = ROOT_DIR / "dataset" / "brisc2025"
+# Reuse a dataset already stored beside the generated audit files.
+if not DATASET_DIR.is_dir() and (ROOT_DIR / "data" / "brisc2025").is_dir():
+    DATASET_DIR = ROOT_DIR / "data" / "brisc2025"
 CLASSIFICATION_DIR = DATASET_DIR / "classification_task"
 MANIFEST_CSV = DATASET_DIR / "manifest.csv"
 

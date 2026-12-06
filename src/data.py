@@ -23,7 +23,11 @@ class BRISCDataset(Dataset):
 
     def __getitem__(self, idx: int):
         row = self.df.iloc[idx]
-        img_path = self.root_dir / row["path"]
+        relative_path = Path(str(row["path"]).replace("\\", "/"))
+        img_path = self.root_dir / relative_path
+        # Support older manifests after the dataset directory was moved under data/.
+        if not img_path.is_file() and relative_path.parts[:2] == ("dataset", "brisc2025"):
+            img_path = config.DATASET_DIR.joinpath(*relative_path.parts[2:])
         with Image.open(img_path) as im:
             img = im.convert("RGB")
         if self.transform is not None:
@@ -52,6 +56,12 @@ def build_dataloaders(
     num_workers: int = config.NUM_WORKERS,
     pin_memory: bool = config.PIN_MEMORY,
 ) -> tuple[dict[str, DataLoader], torch.Tensor | None]:
+    # Fail before constructing loaders if the referenced dataset has not been downloaded.
+    if not config.CLASSIFICATION_DIR.is_dir():
+        # Tell the user how to populate the configured dataset directory.
+        raise FileNotFoundError(
+            f"Dataset images not found at {config.CLASSIFICATION_DIR}; run 00_download_data.py first."
+        )
     df = pd.read_csv(splits_csv)
     use_pin = pin_memory and torch.cuda.is_available()
 

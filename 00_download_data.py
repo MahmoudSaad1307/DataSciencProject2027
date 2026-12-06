@@ -1,5 +1,5 @@
 """
-Download BRISC 2025 from Kaggle into dataset/brisc2025/ and verify folder structure.
+Download BRISC 2025 from Kaggle into the configured dataset directory and verify it.
 Run: python 00_download_data.py
 """
 import shutil
@@ -23,6 +23,11 @@ def main() -> None:
     if existing is not None:
         print(f"Dataset already present at: {existing}")
     else:
+        if config.DATASET_DIR.exists():
+            raise FileExistsError(
+                f"Dataset destination already exists but is incomplete: {config.DATASET_DIR}. "
+                "Move it aside before downloading a clean copy."
+            )
         print("Downloading briscdataset/brisc2025 via kagglehub...")
         downloaded_path = Path(kagglehub.dataset_download("briscdataset/brisc2025"))
         print(f"Downloaded cache path: {downloaded_path}")
@@ -34,8 +39,6 @@ def main() -> None:
             )
 
         config.DATASET_DIR.parent.mkdir(parents=True, exist_ok=True)
-        if config.DATASET_DIR.exists():
-            shutil.rmtree(config.DATASET_DIR)
         shutil.copytree(src_root, config.DATASET_DIR)
         print(f"Copied dataset to: {config.DATASET_DIR}")
 

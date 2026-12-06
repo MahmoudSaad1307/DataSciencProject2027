@@ -64,6 +64,12 @@ def save_augmented_grid(loader) -> None:
 
 
 def main() -> None:
+    # Stop before rewriting split outputs when the source image dataset is missing.
+    if not config.CLASSIFICATION_DIR.is_dir():
+        # Direct the user to the existing dataset download step.
+        raise FileNotFoundError(
+            f"Dataset not found at {config.CLASSIFICATION_DIR}. Run 00_download_data.py first."
+        )
     set_seed()
     ensure_dirs()
 
