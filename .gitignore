@@ -4,5 +4,8 @@ __pycache__/
 *.pyc
 *.pyo
 models/*.pth
+data/brisc2025/
+results/
+figures/*_confusion_matrix.png
 .DS_Store
 Thumbs.db
