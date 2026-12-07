@@ -1,8 +1,5 @@
-"""
-PyTorch Dataset and DataLoader builders reading from data/splits.csv.
-"""
 from pathlib import Path
-import numpy as np
+
 import pandas as pd
 import torch
 from PIL import Image
@@ -25,7 +22,6 @@ class BRISCDataset(Dataset):
         row = self.df.iloc[idx]
         relative_path = Path(str(row["path"]).replace("\\", "/"))
         img_path = self.root_dir / relative_path
-        # Support older manifests after the dataset directory was moved under data/.
         if not img_path.is_file() and relative_path.parts[:2] == ("dataset", "brisc2025"):
             img_path = config.DATASET_DIR.joinpath(*relative_path.parts[2:])
         with Image.open(img_path) as im:
@@ -37,9 +33,6 @@ class BRISCDataset(Dataset):
 
 
 def compute_class_weights(train_df: pd.DataFrame) -> torch.Tensor | None:
-    """
-    Return inverse-frequency class weights if max/min class ratio > 1.5, else None.
-    """
     counts = train_df["label_idx"].value_counts().sort_index()
     ratio = float(counts.max() / counts.min())
     if ratio <= 1.5:
@@ -56,9 +49,7 @@ def build_dataloaders(
     num_workers: int = config.NUM_WORKERS,
     pin_memory: bool = config.PIN_MEMORY,
 ) -> tuple[dict[str, DataLoader], torch.Tensor | None]:
-    # Fail before constructing loaders if the referenced dataset has not been downloaded.
     if not config.CLASSIFICATION_DIR.is_dir():
-        # Tell the user how to populate the configured dataset directory.
         raise FileNotFoundError(
             f"Dataset images not found at {config.CLASSIFICATION_DIR}; run 00_download_data.py first."
         )

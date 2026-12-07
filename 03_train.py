@@ -1,16 +1,11 @@
-"""
-Phase 3: Train and evaluate a BRISC classification model.
-
-Run: python 03_train.py
-"""
 import argparse
 import json
 from pathlib import Path
 
 import pandas as pd
 import torch
-import torch.nn as nn
 from sklearn.metrics import accuracy_score, f1_score
+from torch import nn
 from tqdm import tqdm
 
 import config

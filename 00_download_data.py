@@ -1,9 +1,6 @@
-"""
-Download BRISC 2025 from Kaggle into the configured dataset directory and verify it.
-Run: python 00_download_data.py
-"""
 import shutil
 from pathlib import Path
+
 import kagglehub
 
 import config
@@ -42,7 +39,6 @@ def main() -> None:
         shutil.copytree(src_root, config.DATASET_DIR)
         print(f"Copied dataset to: {config.DATASET_DIR}")
 
-    # Verify expected split counts
     for split in ("train", "test"):
         split_dir = config.CLASSIFICATION_DIR / split
         if not split_dir.exists():

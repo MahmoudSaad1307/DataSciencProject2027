@@ -1,9 +1,4 @@
-"""
-Phase 2: Duplicate-aware StratifiedGroupKFold split and DataLoader sanity checks.
-Run: python 02_preprocess.py
-"""
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import torch
 from sklearn.model_selection import StratifiedGroupKFold
@@ -31,12 +26,10 @@ class UnionFind:
 
 def assign_duplicate_groups(df: pd.DataFrame, pairs_df: pd.DataFrame) -> pd.Series:
     uf = UnionFind(len(df))
-    # Union exact SHA-256 duplicates
     for _, grp in df[df["sha256"] != ""].groupby("sha256"):
         idxs = grp.index.tolist()
         for k in idxs[1:]:
             uf.union(idxs[0], k)
-    # Union near-duplicate pairs
     for _, row in pairs_df.iterrows():
         uf.union(int(row["idx_a"]), int(row["idx_b"]))
     return pd.Series([uf.find(i) for i in range(len(df))], index=df.index)
@@ -64,9 +57,7 @@ def save_augmented_grid(loader) -> None:
 
 
 def main() -> None:
-    # Stop before rewriting split outputs when the source image dataset is missing.
     if not config.CLASSIFICATION_DIR.is_dir():
-        # Direct the user to the existing dataset download step.
         raise FileNotFoundError(
             f"Dataset not found at {config.CLASSIFICATION_DIR}. Run 00_download_data.py first."
         )
@@ -84,12 +75,10 @@ def main() -> None:
 
     df["dup_group"] = assign_duplicate_groups(df, pairs_df)
 
-    # Split official train -> 80% train / 20% val using StratifiedGroupKFold (5 folds)
     train_mask = df["official_split"] == "train"
     train_pool = df[train_mask].copy()
 
     strat_col = train_pool["label"] + "_" + train_pool["plane"]
-    # Fall back to label-only stratification if any label_plane stratum has < 5 groups
     min_groups_per_stratum = (
         train_pool.groupby(strat_col)["dup_group"].nunique().min()
     )
@@ -103,11 +92,9 @@ def main() -> None:
     df.loc[pool_indices[train_idx], "split"] = "train"
     df.loc[pool_indices[val_idx], "split"] = "val"
 
-    # Flag test images that share a duplicate group with train or val
     trainval_groups = set(df.loc[df["split"].isin(["train", "val"]), "dup_group"])
     df["is_cross_split_dup"] = (df["split"] == "test") & df["dup_group"].isin(trainval_groups)
 
-    # Assertions: disjoint paths & no train/val group overlap
     train_paths = set(df.loc[df["split"] == "train", "path"])
     val_paths = set(df.loc[df["split"] == "val", "path"])
     test_paths = set(df.loc[df["split"] == "test", "path"])
@@ -126,7 +113,6 @@ def main() -> None:
     print(f"\nCross-split duplicate test images flagged: {int(df['is_cross_split_dup'].sum())} / {len(test_paths)}")
     print(f"Saved splits -> {config.SPLITS_CSV}")
 
-    # DataLoader sanity check
     loaders, class_weights = build_dataloaders()
     batch_x, batch_y = next(iter(loaders["train"]))
     assert batch_x.shape[1:] == (3, config.IMAGE_SIZE, config.IMAGE_SIZE)

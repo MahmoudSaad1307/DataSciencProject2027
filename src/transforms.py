@@ -1,16 +1,9 @@
-"""
-Deterministic preprocessing and conservative training augmentations for MRI slices.
-"""
 from torchvision import transforms as T
+
 import config
 
 
 def get_train_transforms() -> T.Compose:
-    """
-    Training transforms:
-    - Convert grayscale MRI to 3 channels for compatibility with both CustomCNN and EfficientNet-B0
-    - Conservative anatomy-preserving augmentations only (no vertical flip, no hue jitter)
-    """
     return T.Compose([
         T.Grayscale(num_output_channels=3),
         T.Resize((config.IMAGE_SIZE, config.IMAGE_SIZE)),
@@ -28,7 +21,6 @@ def get_train_transforms() -> T.Compose:
 
 
 def get_eval_transforms() -> T.Compose:
-    """Deterministic validation/test transforms: resize and normalize only."""
     return T.Compose([
         T.Grayscale(num_output_channels=3),
         T.Resize((config.IMAGE_SIZE, config.IMAGE_SIZE)),
