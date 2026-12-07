@@ -1,25 +1,10 @@
-"""
-Custom CNN implemented from scratch (no pretrained weights) for brain tumor MRI classification.
-
-Contract (so anyone can plug it into their own training loop):
-    input : (B, 3, 224, 224) float tensor, ImageNet-normalized (same as src/transforms.py)
-    output: (B, 4) raw logits (no softmax; use nn.CrossEntropyLoss)
-    class order: config.CLASSES = [glioma, meningioma, pituitary, no_tumor]
-
-Usage:
-    from src.models.custom_cnn import build_model
-    model = build_model("cnn_v1")     # baseline
-    model = build_model("cnn_v2")     # + Dropout (Lab 5)
-    model = build_model("cnn_lstm")   # CNN + BiLSTM head (Lab 7/8)
-"""
 import torch
-import torch.nn as nn
+from torch import nn
 
 import config
 
 
 class ConvBlock(nn.Module):
-    """Conv-BN-ReLU x2, 2x2 max pool, optional Dropout2d."""
 
     def __init__(self, in_ch: int, out_ch: int, drop2d: float = 0.0):
         super().__init__()
@@ -45,7 +30,7 @@ def _make_features(channels: tuple, drop2d: float) -> nn.Sequential:
     for out_ch in channels:
         blocks.append(ConvBlock(in_ch, out_ch, drop2d))
         in_ch = out_ch
-    return nn.Sequential(*blocks)  # 224 -> 112 -> 56 -> 28 -> 14
+    return nn.Sequential(*blocks)
 
 
 def _init_weights(model: nn.Module) -> None:
@@ -83,11 +68,6 @@ class CustomCNN(nn.Module):
 
 
 class CNNLSTM(nn.Module):
-    """
-    CNN -> (B, C, H, W) -> average over height -> sequence of W columns (C-dim each)
-    -> BiLSTM -> final hidden states -> Dropout -> Linear.
-    Uses only the final output for classification (Lab 7).
-    """
 
     def __init__(
         self,
@@ -101,7 +81,7 @@ class CNNLSTM(nn.Module):
         super().__init__()
         self.bidirectional = bidirectional
         self.features = _make_features(channels, drop2d)
-        self.height_pool = nn.AdaptiveAvgPool2d((1, None))  # (B,C,H,W) -> (B,C,1,W)
+        self.height_pool = nn.AdaptiveAvgPool2d((1, None))
         self.lstm = nn.LSTM(
             input_size=channels[-1],
             hidden_size=hidden_size,
@@ -110,14 +90,17 @@ class CNNLSTM(nn.Module):
             bidirectional=bidirectional,
         )
         out_dim = hidden_size * (2 if bidirectional else 1)
-        self.classifier = nn.Sequential(nn.Dropout(p=dropout), nn.Linear(out_dim, num_classes))
+        self.classifier = nn.Sequential(
+            nn.Dropout(p=dropout),
+            nn.Linear(out_dim, num_classes),
+        )
         _init_weights(self)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = self.features(x)                    # (B, C, 14, 14)
-        x = self.height_pool(x).squeeze(2)      # (B, C, 14)
-        x = x.permute(0, 2, 1)                  # (B, 14, C): 14 timesteps
-        _, (h_n, _) = self.lstm(x)              # h_n: (directions, B, hidden)
+        x = self.features(x)
+        x = self.height_pool(x).squeeze(2)
+        x = x.permute(0, 2, 1)
+        _, (h_n, _) = self.lstm(x)
         h = torch.cat([h_n[-2], h_n[-1]], dim=1) if self.bidirectional else h_n[-1]
         return self.classifier(h)
 

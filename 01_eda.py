@@ -1,7 +1,3 @@
-"""
-Phase 1: Data Quality Audit & Exploratory Data Analysis (EDA).
-Run: python 01_eda.py
-"""
 import hashlib
 import json
 from pathlib import Path
@@ -77,9 +73,7 @@ def scan_dataset() -> pd.DataFrame:
 
 
 def find_near_duplicates(df: pd.DataFrame, threshold: int = config.PHASH_THRESHOLD) -> list[tuple[int, int, int]]:
-    """Find pairs (i, j, hamming_dist) with phash distance <= threshold."""
     valid = df[~df["corrupt"] & (df["phash"] != "")].reset_index()
-    # Convert 16-char hex phash to uint64 for fast vectorized Hamming distance
     hashes = np.array([int(h, 16) for h in valid["phash"]], dtype=np.uint64)
     orig_indices = valid["index"].to_numpy()
 
@@ -87,10 +81,7 @@ def find_near_duplicates(df: pd.DataFrame, threshold: int = config.PHASH_THRESHO
     n = len(hashes)
     for i in range(n):
         xor = hashes[i + 1:] ^ hashes[i]
-        # Vectorized popcount via bit_count in Python or byte lookup
         dists = np.unpackbits(xor.view(np.uint8)).reshape(-1, 8).sum(axis=1)
-        # Wait: uint64 is 8 bytes, so reshape(-1, 8) gives 64 bits per item?
-        # No, unpackbits on uint8 gives 8 bits per byte -> 64 bits per uint64!
         dists = np.unpackbits(xor.view(np.uint8)).reshape(-1, 64).sum(axis=1)
         matches = np.where(dists <= threshold)[0]
         for m in matches:
@@ -102,7 +93,6 @@ def find_near_duplicates(df: pd.DataFrame, threshold: int = config.PHASH_THRESHO
 def save_eda_figures(df: pd.DataFrame, near_pairs: list[tuple[int, int, int]]) -> None:
     sns.set_theme(style="whitegrid")
 
-    # 1. Class distribution (train vs test)
     fig, ax = plt.subplots(figsize=(8, 5))
     order = config.CLASSES
     sns.countplot(data=df, x="label", hue="official_split", order=order, ax=ax)
@@ -115,7 +105,6 @@ def save_eda_figures(df: pd.DataFrame, near_pairs: list[tuple[int, int, int]]) -
     plt.savefig(config.FIGURES_DIR / "01_class_distribution.png", dpi=150)
     plt.close(fig)
 
-    # 2. Plane x Class heatmap
     ct = pd.crosstab(df["label"], df["plane"]).reindex(order)
     fig, ax = plt.subplots(figsize=(7, 5))
     sns.heatmap(ct, annot=True, fmt="d", cmap="Blues", ax=ax)
@@ -124,7 +113,6 @@ def save_eda_figures(df: pd.DataFrame, near_pairs: list[tuple[int, int, int]]) -
     plt.savefig(config.FIGURES_DIR / "02_plane_class_heatmap.png", dpi=150)
     plt.close(fig)
 
-    # 3. Image dimensions
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
     sns.histplot(df["width"], bins=20, ax=axes[0], color="steelblue")
     axes[0].set_title("Image Width Distribution")
@@ -134,7 +122,6 @@ def save_eda_figures(df: pd.DataFrame, near_pairs: list[tuple[int, int, int]]) -
     plt.savefig(config.FIGURES_DIR / "03_image_dimensions.png", dpi=150)
     plt.close(fig)
 
-    # 4. Pixel intensity distribution per class
     fig, ax = plt.subplots(figsize=(8, 5))
     for cls in order:
         sub = df[df["label"] == cls]["mean_intensity"].dropna()
@@ -146,7 +133,6 @@ def save_eda_figures(df: pd.DataFrame, near_pairs: list[tuple[int, int, int]]) -
     plt.savefig(config.FIGURES_DIR / "04_intensity_distribution.png", dpi=150)
     plt.close(fig)
 
-    # 5. Sample images grid (4 classes x 4 samples)
     fig, axes = plt.subplots(len(order), 4, figsize=(10, 10))
     for r, cls in enumerate(order):
         sub = df[(df["label"] == cls) & (~df["corrupt"])].sample(
@@ -162,7 +148,6 @@ def save_eda_figures(df: pd.DataFrame, near_pairs: list[tuple[int, int, int]]) -
     plt.savefig(config.FIGURES_DIR / "05_sample_images.png", dpi=150)
     plt.close(fig)
 
-    # 6. Cross-split near-duplicate gallery (up to 6 pairs)
     cross_pairs = [
         (i, j, d)
         for i, j, d in near_pairs
@@ -201,14 +186,12 @@ def main() -> None:
     audit_csv = config.DATA_DIR / "metadata_audit.csv"
     df.to_csv(audit_csv, index=False)
 
-    # Exact duplicates
     exact_groups = df[df["sha256"] != ""].groupby("sha256")
     exact_dup_files = int(sum(len(g) - 1 for _, g in exact_groups if len(g) > 1))
     cross_exact = int(
         sum(1 for _, g in exact_groups if g["official_split"].nunique() > 1)
     )
 
-    # Near duplicates
     near_pairs = find_near_duplicates(df, config.PHASH_THRESHOLD)
     cross_near = [
         (i, j, d)
@@ -216,7 +199,6 @@ def main() -> None:
         if df.loc[i, "official_split"] != df.loc[j, "official_split"]
     ]
 
-    # Save near-duplicate pairs for Phase 2 split grouping
     pairs_df = pd.DataFrame(near_pairs, columns=["idx_a", "idx_b", "hamming_dist"])
     pairs_df.to_csv(config.DATA_DIR / "near_duplicate_pairs.csv", index=False)
 
@@ -225,14 +207,14 @@ def main() -> None:
     imbalance_ratio = float(train_counts.max() / train_counts.min())
 
     summary = {
-        "total_images": int(len(df)),
+        "total_images": len(df),
         "train_images": int((df["official_split"] == "train").sum()),
         "test_images": int((df["official_split"] == "test").sum()),
         "corrupt_images": int(df["corrupt"].sum()),
         "exact_duplicate_extra_files": exact_dup_files,
         "cross_split_exact_duplicate_groups": cross_exact,
-        "near_duplicate_pairs_total": int(len(near_pairs)),
-        "cross_split_near_duplicate_pairs": int(len(cross_near)),
+        "near_duplicate_pairs_total": len(near_pairs),
+        "cross_split_near_duplicate_pairs": len(cross_near),
         "train_imbalance_ratio": round(imbalance_ratio, 3),
         "modes": df["mode"].value_counts().to_dict(),
         "unique_resolutions": int(df[["width", "height"]].drop_duplicates().shape[0]),

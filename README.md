@@ -252,10 +252,10 @@ DataSciencProject2027/
 │       └── pretrained_efficientnet.py
 │
 ├── models/
-│   └── # Model checkpoints created during training
+│   └── <model checkpoints created during training>
 │
 └── results/
-    └── # Training histories and evaluation metrics
+    └── <training histories and evaluation metrics>
 ```
 
 ---
